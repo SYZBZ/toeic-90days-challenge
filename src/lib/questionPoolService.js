@@ -11,6 +11,7 @@
   writeBatch,
 } from "firebase/firestore";
 import { db } from "./firebase";
+import { readLocalUserState, writeLocalUserState } from "./localUserStore";
 import { normalizeTargetLevel } from "./targetDifficulty";
 
 const PARTS = ["part1", "part2", "part3", "part4", "part5", "part6", "part7"];
@@ -19,6 +20,10 @@ const SINGLE_PARTS = new Set(["part1", "part2", "part5"]);
 const GROUP_PARTS = new Set(["part3", "part4", "part6", "part7"]);
 const pendingLevelMigrations = new Map();
 const runningLevelMigrations = new Set();
+
+function useLocalStore(uid) {
+  return !db || String(uid || "").startsWith("guest-");
+}
 
 function normalizeLevel(value, fallback = "gold") {
   const normalized = String(value || "").trim().toLowerCase();
@@ -332,6 +337,49 @@ export async function appendToQuestionPool(uid, part, docs, meta = {}) {
   let upgradedDuplicates = 0;
   const addedPoolDocs = [];
 
+  if (useLocalStore(uid)) {
+    writeLocalUserState(uid, (state) => {
+      for (const candidate of groupedDocs) {
+        const hashId = hashForDoc(candidate);
+        const poolDocId = `${normalizedPart}_${hashId}`;
+        const candidateLevel = normalizeLevel(candidate.level || meta.level, currentTargetLevel);
+        const existing = state.questionPool.find((item) => item.poolDocId === poolDocId);
+
+        if (existing) {
+          if (candidateLevel === currentTargetLevel && existing.level !== currentTargetLevel) {
+            existing.level = currentTargetLevel;
+            existing.updatedAtMs = Date.now();
+            upgradedDuplicates += 1;
+          }
+          skippedDuplicates += 1;
+          continue;
+        }
+
+        const now = Date.now();
+        const nextDoc = {
+          poolDocId,
+          part: normalizedPart,
+          kind: candidate.kind,
+          level: candidateLevel,
+          hashId,
+          size: candidate.size,
+          payload: candidate.payload,
+          source: meta.source || "api",
+          generatorModel: meta.generatorModel || "",
+          createdAtMs: now,
+          updatedAtMs: now,
+        };
+        state.questionPool.push(nextDoc);
+        addedPoolDocs.push(nextDoc);
+        addedDocs += 1;
+        addedQuestions += candidate.size;
+      }
+      return state;
+    });
+
+    return { addedDocs, addedQuestions, skippedDuplicates, upgradedDuplicates, addedPoolDocs };
+  }
+
   for (const candidate of groupedDocs) {
     const hashId = hashForDoc(candidate);
     const ref = poolDocRef(uid, normalizedPart, hashId);
@@ -407,6 +455,22 @@ export async function getPoolStock(uid, options = {}) {
     targetLevel: targetLevel || null,
   };
 
+  if (useLocalStore(uid)) {
+    const state = readLocalUserState(uid);
+    for (const data of state.questionPool) {
+      const size = Number(data.size || 0);
+      const part = data.part;
+      if (!PARTS.includes(part) || !size) continue;
+      const resolvedLevel = inferLevelFromPoolDoc(data, targetLevel || "gold");
+      if (targetLevel && resolvedLevel !== targetLevel) continue;
+      out[part] += size;
+      out.docs += 1;
+    }
+    out.mixed = out.part5 + out.part6 + out.part7;
+    out.mixedListening = out.part1 + out.part2 + out.part3 + out.part4;
+    return out;
+  }
+
   const migration = [];
   const snap = await getDocs(collection(db, "users", uid, "question_pool"));
   snap.forEach((d) => {
@@ -440,6 +504,37 @@ export async function dequeueFromPoolFIFO(uid, part, maxQuestions, sessionId, op
   const target = Math.max(0, Number(maxQuestions || 0));
   const targetLevel = options?.targetLevel ? normalizeLevel(options.targetLevel, "gold") : "";
   if (target === 0) return { docs: [], questionCount: 0, questions: [] };
+
+  if (useLocalStore(uid)) {
+    const state = readLocalUserState(uid);
+    const sortedDocs = [...state.questionPool]
+      .filter((item) => item.part === normalizedPart)
+      .sort((a, b) => Number(a.createdAtMs || 0) - Number(b.createdAtMs || 0));
+
+    const picked = [];
+    let pickedCount = 0;
+    for (const data of sortedDocs) {
+      const size = Number(data.size || 0);
+      if (!size) continue;
+      const resolvedLevel = inferLevelFromPoolDoc(data, targetLevel || "gold");
+      if (targetLevel && resolvedLevel !== targetLevel) continue;
+      if (pickedCount + size > target) break;
+
+      picked.push({
+        ...data,
+        level: resolvedLevel,
+        attemptSessionId: sessionId,
+      });
+      pickedCount += size;
+      if (pickedCount >= target) break;
+    }
+
+    return {
+      docs: picked,
+      questionCount: pickedCount,
+      questions: picked.flatMap(flattenPayloadToQuestions),
+    };
+  }
 
   const q = query(
     collection(db, "users", uid, "question_pool"),
@@ -512,6 +607,22 @@ export async function dequeueFromPoolFIFO(uid, part, maxQuestions, sessionId, op
 export async function archiveConsumedPool(uid, consumedDocs, sessionId) {
   const list = Array.isArray(consumedDocs) ? consumedDocs : [];
   if (!list.length) return { archivedDocs: 0, archivedQuestions: 0 };
+
+  if (useLocalStore(uid)) {
+    let archivedQuestions = 0;
+    writeLocalUserState(uid, (state) => {
+      for (const item of list) {
+        state.poolHistory.push({
+          ...item,
+          consumedAtMs: Date.now(),
+          attemptSessionId: sessionId || item.attemptSessionId || "",
+        });
+        archivedQuestions += Number(item.size || 0);
+      }
+      return state;
+    });
+    return { archivedDocs: list.length, archivedQuestions };
+  }
 
   const batch = writeBatch(db);
   let archivedQuestions = 0;

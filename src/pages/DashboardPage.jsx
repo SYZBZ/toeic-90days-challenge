@@ -70,7 +70,11 @@ export default function DashboardPage() {
   const trend = useMemo(() => {
     const map = new Map();
     for (const item of recent) {
-      const d = item.createdAt?.toDate ? item.createdAt.toDate().toISOString().slice(0, 10) : "unknown";
+      const d = item.createdAt?.toDate
+        ? item.createdAt.toDate().toISOString().slice(0, 10)
+        : typeof item.createdAt === "string"
+          ? item.createdAt.slice(0, 10)
+          : "unknown";
       map.set(d, (map.get(d) || 0) + 1);
     }
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-7);

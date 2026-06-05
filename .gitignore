@@ -18,3 +18,4 @@ legacy/scripts/__pycache__/
 *.pyc
 .DS_Store
 stitch_*.html
+basic-mode-smoke.png

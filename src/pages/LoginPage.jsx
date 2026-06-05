@@ -9,7 +9,7 @@ import { InputField } from "../ui/InputField";
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { signIn, signUp, resetPassword, configError, firebaseReady } = useAuth();
+  const { signIn, signUp, resetPassword, configError, firebaseReady, enterGuestMode } = useAuth();
 
   const [mode, setMode] = useState("signin");
   const [email, setEmail] = useState("");
@@ -49,6 +49,19 @@ export default function LoginPage() {
       setMessage("已寄送重設密碼信，請到信箱確認");
     } catch (err) {
       setMessage(err.message || "寄送失敗");
+    }
+  };
+
+  const onGuestMode = async () => {
+    setMessage("");
+    setLoading(true);
+    try {
+      await enterGuestMode();
+      navigate(from, { replace: true });
+    } catch (err) {
+      setMessage(err.message || "啟動基本版失敗");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -107,6 +120,10 @@ export default function LoginPage() {
             </Button>
             <Button type="button" variant="ghost" onClick={onForgot}>忘記密碼</Button>
           </div>
+
+          <Button type="button" variant="secondary" fullWidth onClick={onGuestMode} disabled={loading}>
+            先用 Basic Mode 體驗本地版
+          </Button>
         </form>
 
         {message && <Banner>{message}</Banner>}

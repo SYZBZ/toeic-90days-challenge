@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { fetchSummary } from "../lib/firestoreService";
+import { Banner } from "../ui/Banner";
 import { NavBar } from "../ui/NavBar";
 
 const desktopLinks = [
@@ -49,7 +50,7 @@ function maybeSendReminder(profile) {
 }
 
 export default function AppShell() {
-  const { user, profile } = useAuth();
+  const { user, profile, isGuest } = useAuth();
   const location = useLocation();
   const [summary, setSummary] = useState(null);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("toeic.sidebar.collapsed") === "1");
@@ -109,12 +110,17 @@ export default function AppShell() {
               <strong>{streakDays}</strong>
             </div>
             <div className="topbar-avatar-fallback" aria-hidden="true">{avatarText}</div>
-            <p className="muted topbar-email">{user?.email}</p>
+            <p className="muted topbar-email">{isGuest ? "Basic Mode (Local Only)" : user?.email}</p>
           </div>
         </div>
       </header>
 
       <main className="main-content">
+        {isGuest && (
+          <Banner tone="info">
+            目前使用 Basic Mode。題庫、書籤、SRS、進度與設定會存到這台裝置的 localStorage；登入 Firebase 後才會跨裝置同步。
+          </Banner>
+        )}
         <Outlet />
       </main>
 
