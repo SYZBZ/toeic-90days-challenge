@@ -2,6 +2,22 @@
 
 Serverless TOEIC 刷題 Web App（Vite + React + Firebase + Gemini），支援跨裝置同步、限時模擬考、錯題本、SRS 單字複習、PWA 離線與每日提醒。
 
+- Live demo: [syzbz.github.io/toeic-90days-challenge](https://syzbz.github.io/toeic-90days-challenge/)
+- Contributor-first entry: `Basic Mode` lets new contributors run the reading flow without Firebase credentials.
+
+## Open Source Friendly Setup
+- `Basic Mode`：不需要 Firebase，也能直接進 app，用本地題庫練閱讀題，並把書籤、SRS、進度和設定存到 localStorage。
+- `Cloud Mode`：接上 Firebase 後可啟用帳號登入、跨裝置同步、雲端資料儲存。
+- `AI-Enhanced Mode`：再補 Gemini / TTS / Vertex key，可使用進階出題、解析與多媒體流程。
+
+這個分層是刻意設計的：第一次來的 contributor 不需要先申請一整套雲端資源，也能跑起來、看懂、修東西。
+
+## Why This Project Is Contributor-Friendly
+- 不需要先申請 Firebase 或 AI 金鑰，就能在 `Basic Mode` 驗證核心閱讀題流程。
+- 本地模式與雲端模式共用同一套畫面與大部分服務邏輯，降低 contributor 理解成本。
+- 已提供 `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、issue templates、PR template，讓維護與協作流程更明確。
+- GitHub Pages demo 可直接驗證公開行為，不需要先在本地還原完整雲端環境。
+
 ## Tech Stack
 - Frontend: Vite + React + React Router
 - Auth/DB: Firebase Authentication + Firestore
@@ -61,6 +77,8 @@ VITE_VERTEX_AI_KEY=
 - `VITE_TTS_API_KEY`：Cloud Text-to-Speech 合成
 - `VITE_VERTEX_AI_KEY`：Imagen 生圖（Part 1）
 
+如果暫時沒有填 Firebase / AI keys，仍可直接使用 `Basic Mode`。
+
 3. 啟動開發
 ```bash
 npm run dev
@@ -70,6 +88,11 @@ npm run dev
 ```bash
 npm run build
 npm run preview
+```
+
+5. 測試
+```bash
+npm test
 ```
 
 ## Routes
@@ -121,4 +144,12 @@ npm run preview
 - Spark 方案下無 Cloud Functions；本專案聽力多模態生成完全在前端執行。
 - 請在 GitHub Repository Secrets/Variables 同步設定三把 key（`VITE_GEMINI_API_KEY`、`VITE_TTS_API_KEY`、`VITE_VERTEX_AI_KEY`），避免 Pages 版本缺 key。
 - 請同步部署 `storage.rules`（`users/{uid}/audio/*`、`users/{uid}/images/*` 僅 owner 可讀寫）。
+
+## Contributing
+- 開始前先看 [CONTRIBUTING.md](./CONTRIBUTING.md)
+- 建議每個 PR 都回答：這個改動在 `Basic Mode` 是否仍然可用？
+- 如果功能依賴 Firebase 或雲端金鑰，請在 PR 說明裡寫清楚 fallback 行為
+
+## License
+[MIT](./LICENSE)
 

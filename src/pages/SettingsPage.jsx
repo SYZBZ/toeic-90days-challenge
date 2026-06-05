@@ -23,7 +23,7 @@ const TARGET_SCORE_OPTIONS = [
 ];
 
 export default function SettingsPage() {
-  const { user, profile, refreshProfile, signOut } = useAuth();
+  const { user, profile, refreshProfile, signOut, isGuest, exitGuestMode } = useAuth();
   const [apiKey, setApiKey] = useState("");
   const [aiSettings, setAiSettings] = useState(DEFAULT_AI_SETTINGS);
   const [examPreset, setExamPreset] = useState("10x5");
@@ -102,7 +102,9 @@ export default function SettingsPage() {
       });
       localStorage.setItem("toeic.ai.settings", JSON.stringify(normalizedAi));
       await refreshProfile(user.uid);
-      setMessage("已儲存：API Key、模型、目標分數、備考日程、考試預設與每日提醒設定已同步。");
+      setMessage(isGuest
+        ? "已儲存：API Key、模型、目標分數、備考日程、考試預設與每日提醒設定已寫入本機。"
+        : "已儲存：API Key、模型、目標分數、備考日程、考試預設與每日提醒設定已同步。");
     } catch (err) {
       setMessage(err.message || "儲存失敗");
     } finally {
@@ -118,7 +120,7 @@ export default function SettingsPage() {
       await saveUserSettings(user.uid, { ai: normalizedAi });
       localStorage.setItem("toeic.ai.settings", JSON.stringify(normalizedAi));
       await refreshProfile(user.uid);
-      setMessage("模型設定已儲存（可自訂任意模型 ID）。");
+      setMessage(isGuest ? "模型設定已儲存到本機。" : "模型設定已儲存（可自訂任意模型 ID）。");
     } catch (err) {
       setMessage(err.message || "儲存模型失敗");
     } finally {
@@ -254,7 +256,11 @@ export default function SettingsPage() {
       <section className="hero-panel compact">
         <p className="eyebrow">SETTINGS</p>
         <h2>帳號與學習設定</h2>
-        <p className="muted">Gemini Key、模型、目標分數、備考日程、考試預設、提醒時間都會同步到 Firestore。</p>
+        <p className="muted">
+          {isGuest
+            ? "目前是 Basic Mode，本頁設定會存到這台裝置；登入 Firebase 後才會跨裝置同步。"
+            : "Gemini Key、模型、目標分數、備考日程、考試預設、提醒時間都會同步到 Firestore。"}
+        </p>
       </section>
 
       <Card>
@@ -276,7 +282,9 @@ export default function SettingsPage() {
 
       <Card>
         <h3>AI 模型路由（可自訂）</h3>
-        <p className="muted">可自行輸入任何模型 ID，不會被預設鎖住。儲存後跨裝置同步。</p>
+        <p className="muted">
+          {isGuest ? "可自行輸入任何模型 ID，儲存到本機 localStorage。" : "可自行輸入任何模型 ID，不會被預設鎖住。儲存後跨裝置同步。"}
+        </p>
 
         <InputField
           label="出題模型"
@@ -380,8 +388,10 @@ export default function SettingsPage() {
 
       <Card>
         <h3>帳號</h3>
-        <p className="muted">{user?.email}</p>
-        <Button variant="danger" onClick={signOut}>登出</Button>
+        <p className="muted">{isGuest ? "Basic Mode (Local Only)" : user?.email}</p>
+        <Button variant="danger" onClick={isGuest ? exitGuestMode : signOut}>
+          {isGuest ? "離開 Basic Mode" : "登出"}
+        </Button>
       </Card>
     </div>
   );
